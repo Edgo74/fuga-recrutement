@@ -3,7 +3,7 @@ export type Poste = "salle" | "cuisine";
 export type Contrat = "cdi" | "cdd" | "extra";
 
 /** Un point du rapport : ce que l'IA affirme + la phrase exacte de l'entretien qui le prouve. */
-export type PointRapport = { texte: string; citation: string | null };
+export type PointRapport = { texte: string; citation: string | null; alerte?: string };
 
 export type Rapport = {
   points_forts: PointRapport[];

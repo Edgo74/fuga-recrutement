@@ -6,6 +6,13 @@ import { LIBELLE_CONTRAT, LIBELLE_POSTE } from "@/lib/types";
 import { Pastille } from "@/components/CarteCandidat";
 import { Bloc, Etape } from "@/components/Etape";
 import { RapportVue } from "@/components/RapportVue";
+import { Enregistreur } from "@/components/Enregistreur";
+import { RapportEditeur } from "@/components/RapportEditeur";
+import { BoutonTestSlack, FormEssai } from "@/components/FormEssai";
+
+// Entretien fictif livré avec l'app, pour tester sans enregistrer
+const AUDIO_DEMO = "/demo/entretien-demo.mp3";
+export const maxDuration = 120;
 
 export const dynamic = "force-dynamic";
 
@@ -63,11 +70,28 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
         </Etape>
 
         <Etape n={2} titre={ETAPES[1].titre} qui="terrain" etat={etat(2)}>
-          {d.entretien?.rapport && d.entretien.valide_at ? (
+          {!d.entretien?.rapport_ia ? (
+            p.etape === 2 &&
+            (role === "terrain" ? (
+              <Enregistreur candidatId={d.id} audioDemo={AUDIO_DEMO} />
+            ) : (
+              <AFaire libelle={p.libelle} pourMoi={false} />
+            ))
+          ) : !d.entretien.valide_at ? (
+            role === "terrain" ? (
+              <RapportEditeur
+                candidatId={d.id}
+                initial={d.entretien.rapport ?? d.entretien.rapport_ia}
+                transcription={d.entretien.transcription ?? ""}
+              />
+            ) : (
+              <AFaire libelle={p.libelle} pourMoi={false} />
+            )
+          ) : (
             <div className="flex flex-col gap-3">
               {audioUrl && <audio controls src={audioUrl} className="w-full" />}
               <Bloc>
-                <RapportVue rapport={d.entretien.rapport} />
+                <RapportVue rapport={d.entretien.rapport ?? d.entretien.rapport_ia} />
               </Bloc>
               {d.entretien.transcription && (
                 <details className="rounded-2xl border border-trait bg-carte p-4 text-sm">
@@ -76,27 +100,31 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
                 </details>
               )}
               {d.essai && (
-                <p className="text-sm">
-                  Essai fixé le <strong>{formatJourHeure(new Date(d.essai.debut_at))}</strong>
+                <p>
+                  Essai le <strong>{formatJourHeure(new Date(d.essai.debut_at))}</strong>
                 </p>
               )}
+              {role === "terrain" && !d.debrief && !d.refuse && (!d.essai || new Date(d.essai.debut_at) > new Date()) && (
+                <FormEssai candidatId={d.id} actuel={d.essai?.debut_at} />
+              )}
+              {role === "rh" && !d.essai && <AFaire libelle={p.libelle} pourMoi={false} />}
             </div>
-          ) : p.etape === 2 ? (
-            <AFaire libelle={p.libelle} pourMoi={role === "terrain"} />
-          ) : null}
+          )}
         </Etape>
 
         <Etape n={3} titre={ETAPES[2].titre} qui="systeme" etat={etat(3)}>
           {d.essai && (
-            <Bloc className="text-sm">
+            <Bloc className="flex flex-col gap-3 text-sm">
               {d.essai.slack_post_at ? (
                 <p>
-                  Message Slack dans <strong>#essais</strong> le {formatJour(new Date(d.essai.slack_post_at))} à{" "}
+                  {new Date(d.essai.slack_post_at) > new Date() ? "Message programmé" : "Message envoyé"} dans{" "}
+                  <strong>#essais</strong> le {formatJour(new Date(d.essai.slack_post_at))} à{" "}
                   {formatHeure(new Date(d.essai.slack_post_at))}, 2 h avant l&apos;arrivée.
                 </p>
               ) : (
-                <p className="text-doux">Rappel non programmé.</p>
+                <p className="text-doux">Rappel non programmé (essai trop proche ou Slack indisponible).</p>
               )}
+              <BoutonTestSlack candidatId={d.id} />
             </Bloc>
           )}
         </Etape>

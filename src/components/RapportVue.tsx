@@ -11,7 +11,9 @@ export function Point({ p }: { p: PointRapport }) {
   return (
     <li className="flex flex-col gap-1">
       <span>{p.texte}</span>
-      {p.citation ? (
+      {p.alerte ? (
+        <span className="text-xs font-semibold text-alerte">{p.alerte}</span>
+      ) : p.citation ? (
         <q className="border-l-2 border-zeste pl-2 text-sm italic text-doux">{p.citation}</q>
       ) : (
         <span className="text-xs font-semibold uppercase tracking-wider text-alerte">

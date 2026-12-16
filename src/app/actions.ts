@@ -1,11 +1,14 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { BUCKET, db } from "@/lib/supabase";
-import { journaliser } from "@/lib/data";
-import type { Contrat, Poste, Role } from "@/lib/types";
+import { journaliser, lireDossier } from "@/lib/data";
+import { genererRapport, transcrire } from "@/lib/ia";
+import { annuler, envoyerMaintenant, messageRappel, programmer } from "@/lib/slack";
+import { formatJourHeure } from "@/lib/etapes";
+import { LIBELLE_CONTRAT, LIBELLE_POSTE, type Contrat, type Poste, type Rapport, type Role } from "@/lib/types";
 
 export async function changerRole(role: Role) {
   (await cookies()).set("role", role, { path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax" });
@@ -59,4 +62,133 @@ export async function creerCandidat(_: EtatFormulaire, f: FormData): Promise<Eta
   await journaliser(data.id, "rh", "Fiche créée");
   revalidatePath("/");
   redirect(`/candidats/${data.id}`);
+}
+
+async function origine() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+type Resultat = { erreur?: string };
+
+// Étape 2 — l'audio part directement du téléphone vers le stockage (pas de limite de taille Vercel)
+export async function preparerEnvoiAudio(candidatId: string, extension: string) {
+  const ext = extension.replace(/[^a-z0-9]/gi, "").slice(0, 5) || "webm";
+  const path = `audio/${candidatId}-${Date.now()}.${ext}`;
+  const { data, error } = await db().storage.from(BUCKET).createSignedUploadUrl(path);
+  if (error || !data) return { erreur: "Envoi impossible, réessaie." };
+  return { path, url: data.signedUrl };
+}
+
+export async function analyserEntretien(candidatId: string, audioPath: string): Promise<Resultat> {
+  const d = await lireDossier(candidatId);
+  if (!d) return { erreur: "Candidat introuvable." };
+
+  let audio: Blob;
+  if (audioPath.startsWith("/demo/")) {
+    const r = await fetch(`${await origine()}${audioPath}`);
+    if (!r.ok) return { erreur: "Audio de démo introuvable." };
+    audio = await r.blob();
+  } else {
+    const { data, error } = await db().storage.from(BUCKET).download(audioPath);
+    if (error || !data) return { erreur: "Audio introuvable dans le stockage." };
+    audio = data;
+  }
+
+  let transcription: string;
+  let rapport: Rapport;
+  try {
+    transcription = await transcrire(audio, audioPath.split("/").pop() ?? "entretien.webm");
+    if (transcription.length < 40) return { erreur: "L'audio est trop court ou inaudible. Réenregistre l'entretien." };
+    const contexte = `${LIBELLE_POSTE[d.poste]}, ${LIBELLE_CONTRAT[d.contrat]}, restaurant ${d.restaurant}`;
+    rapport = await genererRapport(transcription, contexte);
+  } catch (e) {
+    console.error(e);
+    return { erreur: "L'analyse a échoué. Réessaie dans un instant." };
+  }
+
+  const { error } = await db()
+    .from("entretiens")
+    .upsert(
+      { candidat_id: candidatId, audio_path: audioPath, transcription, rapport_ia: rapport, rapport, valide_at: null, valide_par: null },
+      { onConflict: "candidat_id" },
+    );
+  if (error) return { erreur: "Enregistrement du rapport impossible." };
+  await journaliser(candidatId, "terrain", "Entretien enregistré, rapport IA généré");
+  revalidatePath(`/candidats/${candidatId}`);
+  return {};
+}
+
+export async function validerRapport(candidatId: string, rapport: Rapport): Promise<Resultat> {
+  const { error } = await db()
+    .from("entretiens")
+    .update({ rapport, valide_at: new Date().toISOString(), valide_par: "terrain" })
+    .eq("candidat_id", candidatId);
+  if (error) return { erreur: "Validation impossible." };
+  await journaliser(candidatId, "terrain", "Rapport IA relu et validé");
+  revalidatePath(`/candidats/${candidatId}`);
+  return {};
+}
+
+// Étapes 2 et 3 — date d'essai + rappel Slack programmé 2 h avant
+export async function fixerEssai(candidatId: string, debutIso: string): Promise<Resultat> {
+  const debut = new Date(debutIso);
+  if (Number.isNaN(debut.getTime())) return { erreur: "Date invalide." };
+  if (debut.getTime() < Date.now()) return { erreur: "Choisis une date à venir." };
+  const d = await lireDossier(candidatId);
+  if (!d) return { erreur: "Candidat introuvable." };
+
+  if (d.essai?.slack_message_id) await annuler(d.essai.slack_message_id);
+
+  const msg = messageRappel(d, debut, `${await origine()}/candidats/${candidatId}`);
+  const envoiA = new Date(debut.getTime() - 2 * 3600 * 1000);
+  let slackId: string | null = null;
+  let note: string;
+  try {
+    // Slack refuse une heure d'envoi passée ou trop proche : dans ce cas on prévient tout de suite.
+    if (envoiA.getTime() - Date.now() > 60 * 1000) {
+      slackId = await programmer(msg, envoiA);
+      note = "Rappel Slack programmé (2 h avant)";
+    } else {
+      await envoyerMaintenant(msg);
+      note = "Essai dans moins de 2 h : rappel Slack envoyé tout de suite";
+    }
+  } catch (e) {
+    console.error(e);
+    note = "Rappel Slack non programmé (erreur Slack)";
+  }
+
+  const { error } = await db().from("essais").upsert(
+    {
+      candidat_id: candidatId,
+      debut_at: debut.toISOString(),
+      slack_message_id: slackId,
+      slack_post_at: slackId ? envoiA.toISOString() : null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "candidat_id" },
+  );
+  if (error) return { erreur: "Enregistrement de l'essai impossible." };
+  await journaliser(candidatId, "terrain", `${d.essai ? "Essai déplacé" : "Essai fixé"} : ${formatJourHeure(debut)}`);
+  await journaliser(candidatId, "systeme", note);
+  revalidatePath(`/candidats/${candidatId}`);
+  revalidatePath("/");
+  return {};
+}
+
+export async function testerRappel(candidatId: string): Promise<Resultat> {
+  const d = await lireDossier(candidatId);
+  if (!d?.essai) return { erreur: "Pas d'essai fixé." };
+  try {
+    await envoyerMaintenant(messageRappel(d, new Date(d.essai.debut_at), `${await origine()}/candidats/${candidatId}`));
+  } catch (e) {
+    console.error(e);
+    return { erreur: "Slack a refusé le message. Vérifie le jeton et que le bot est invité dans le canal." };
+  }
+  await db().from("essais").update({ slack_envoye_test_at: new Date().toISOString() }).eq("candidat_id", candidatId);
+  await journaliser(candidatId, "systeme", "Rappel Slack envoyé pour test");
+  revalidatePath(`/candidats/${candidatId}`);
+  return {};
 }
