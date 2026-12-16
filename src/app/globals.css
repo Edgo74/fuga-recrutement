@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
+/* Palette : vert olive des terrasses + jaune citron de la Riviera. Thème clair uniquement
+   (outil utilisé en salle et en cuisine, souvent en plein jour). */
+@theme {
+  --color-fond: #f4f5f0;
+  --color-carte: #ffffff;
+  --color-encre: #16201b;
+  --color-doux: #5d6962;
+  --color-trait: #dde1d7;
+  --color-olive: #2f4a36;
+  --color-olive-clair: #e5ece3;
+  --color-zeste: #f2b53a;
+  --color-zeste-clair: #fdf1d6;
+  --color-ok: #2f7d4f;
+  --color-ok-clair: #e3f1e8;
+  --color-alerte: #b9382a;
+  --color-alerte-clair: #f8e4e1;
+
+  --font-titre: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-fond);
+  color: var(--color-encre);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-titre);
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-olive);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

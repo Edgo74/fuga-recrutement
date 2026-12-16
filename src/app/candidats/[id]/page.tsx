@@ -1,0 +1,170 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { lireDossier, lireHistorique, roleCourant, urlSignee } from "@/lib/data";
+import { ETAPES, etatEtape, formatHeure, formatJour, formatJourHeure, prochaineAction } from "@/lib/etapes";
+import { LIBELLE_CONTRAT, LIBELLE_POSTE } from "@/lib/types";
+import { Pastille } from "@/components/CarteCandidat";
+import { Bloc, Etape } from "@/components/Etape";
+import { RapportVue } from "@/components/RapportVue";
+
+export const dynamic = "force-dynamic";
+
+const dateCourte = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
+const dateLongue = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+
+export default async function Fiche({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const [d, role, historique] = await Promise.all([lireDossier(id), roleCourant(), lireHistorique(id)]);
+  if (!d) notFound();
+
+  const p = prochaineAction(d);
+  const [cvUrl, audioUrl] = await Promise.all([urlSignee(d.cv_path), urlSignee(d.entretien?.audio_path ?? null)]);
+  const etat = (n: number) => etatEtape(n, d);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <Link href="/" className="text-sm text-doux">
+          ← Retour
+        </Link>
+        <h1 className="mt-3 text-3xl font-bold">
+          {d.prenom} {d.nom}
+        </h1>
+        <p className="mt-1 text-doux">
+          {LIBELLE_POSTE[d.poste]} · {LIBELLE_CONTRAT[d.contrat]} · {d.restaurant}
+        </p>
+        <div className="mt-3">
+          <Pastille p={p} role={role} />
+        </div>
+      </div>
+
+      <div>
+        <Etape n={1} titre={ETAPES[0].titre} qui="rh" etat={etat(1)}>
+          <Bloc className="flex flex-col gap-2 text-sm">
+            {d.notes && <p className="text-base">{d.notes}</p>}
+            <div className="flex flex-wrap gap-2">
+              {cvUrl && (
+                <a href={cvUrl} target="_blank" className="rounded-full bg-olive-clair px-3 py-1.5 font-semibold text-olive">
+                  Voir le CV
+                </a>
+              )}
+              {d.telephone && (
+                <a href={`tel:${d.telephone}`} className="rounded-full bg-olive-clair px-3 py-1.5 font-semibold text-olive">
+                  Appeler
+                </a>
+              )}
+              {d.email && (
+                <a href={`mailto:${d.email}`} className="rounded-full bg-olive-clair px-3 py-1.5 font-semibold text-olive">
+                  Écrire
+                </a>
+              )}
+            </div>
+          </Bloc>
+        </Etape>
+
+        <Etape n={2} titre={ETAPES[1].titre} qui="terrain" etat={etat(2)}>
+          {d.entretien?.rapport && d.entretien.valide_at ? (
+            <div className="flex flex-col gap-3">
+              {audioUrl && <audio controls src={audioUrl} className="w-full" />}
+              <Bloc>
+                <RapportVue rapport={d.entretien.rapport} />
+              </Bloc>
+              {d.entretien.transcription && (
+                <details className="rounded-2xl border border-trait bg-carte p-4 text-sm">
+                  <summary className="cursor-pointer font-semibold">Transcription complète</summary>
+                  <p className="mt-3 whitespace-pre-line text-doux">{d.entretien.transcription}</p>
+                </details>
+              )}
+              {d.essai && (
+                <p className="text-sm">
+                  Essai fixé le <strong>{formatJourHeure(new Date(d.essai.debut_at))}</strong>
+                </p>
+              )}
+            </div>
+          ) : p.etape === 2 ? (
+            <AFaire libelle={p.libelle} pourMoi={role === "terrain"} />
+          ) : null}
+        </Etape>
+
+        <Etape n={3} titre={ETAPES[2].titre} qui="systeme" etat={etat(3)}>
+          {d.essai && (
+            <Bloc className="text-sm">
+              {d.essai.slack_post_at ? (
+                <p>
+                  Message Slack dans <strong>#essais</strong> le {formatJour(new Date(d.essai.slack_post_at))} à{" "}
+                  {formatHeure(new Date(d.essai.slack_post_at))}, 2 h avant l&apos;arrivée.
+                </p>
+              ) : (
+                <p className="text-doux">Rappel non programmé.</p>
+              )}
+            </Bloc>
+          )}
+        </Etape>
+
+        <Etape n={4} titre={ETAPES[3].titre} qui="terrain" etat={etat(4)}>
+          {d.debrief ? (
+            <Bloc className="flex flex-col gap-2 text-sm">
+              <p className={`text-base font-bold ${d.debrief.decision ? "text-ok" : "text-alerte"}`}>
+                {d.debrief.decision ? "Oui, on le garde" : "Non"}
+              </p>
+              {d.debrief.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {d.debrief.tags.map((t) => (
+                    <span key={t} className="rounded-full bg-olive-clair px-2.5 py-1 text-xs font-semibold text-olive">
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <p>{d.debrief.explication}</p>
+              {d.debrief.decision && d.debrief.date_debut && (
+                <p className="text-doux">
+                  Début le {dateLongue.format(new Date(d.debrief.date_debut))}
+                  {d.debrief.date_fin && `, fin le ${dateLongue.format(new Date(d.debrief.date_fin))}`}
+                  {d.debrief.heures_semaine && ` · ${d.debrief.heures_semaine} h dispo par semaine`}
+                </p>
+              )}
+            </Bloc>
+          ) : p.etape === 4 ? (
+            <AFaire libelle={p.libelle} pourMoi={role === "terrain"} />
+          ) : null}
+        </Etape>
+
+        <Etape n={5} titre={ETAPES[4].titre} qui="rh" etat={etat(5)} dernier>
+          {p.etape === 5 && <AFaire libelle={p.libelle} pourMoi={role === "rh"} />}
+          {d.valide_rh_at && (
+            <Bloc className="text-sm">Embauche validée le {dateLongue.format(new Date(d.valide_rh_at))}.</Bloc>
+          )}
+        </Etape>
+      </div>
+
+      {historique.length > 0 && (
+        <section>
+          <h2 className="text-lg font-bold">Historique</h2>
+          <ol className="mt-3 flex flex-col gap-2 text-sm">
+            {historique.map((h) => (
+              <li key={h.id} className="flex gap-3">
+                <span className="w-14 shrink-0 tabular-nums text-doux">{dateCourte.format(new Date(h.at))}</span>
+                <span>
+                  {h.action}{" "}
+                  <span className="text-doux">
+                    · {h.role === "rh" ? "RH" : h.role === "terrain" ? "terrain" : "auto"}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function AFaire({ libelle, pourMoi }: { libelle: string; pourMoi: boolean }) {
+  return (
+    <Bloc className={pourMoi ? "border-zeste bg-zeste-clair" : ""}>
+      <p className="font-semibold">{libelle}</p>
+      {!pourMoi && <p className="mt-1 text-sm text-doux">En attente de l&apos;autre équipe.</p>}
+    </Bloc>
+  );
+}
