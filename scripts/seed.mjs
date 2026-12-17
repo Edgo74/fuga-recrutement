@@ -1,10 +1,15 @@
 // Données de démo : 4 candidats fictifs à des étapes différentes, dates calculées par rapport à aujourd'hui.
 // Supprime d'abord les anciens candidats de démo (est_demo = true), pas les autres.
 // Usage : node --env-file=.env.local scripts/seed.mjs
-import pg from "pg";
+import { createClient } from "@supabase/supabase-js";
+import ws from "ws";
 
-const client = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
-await client.connect();
+const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false }, realtime: { transport: ws } });
+async function ok(promesse) {
+  const { data, error } = await promesse;
+  if (error) throw new Error(error.message);
+  return data;
+}
 
 function jour(decalage, h, m = 0) {
   const d = new Date();
@@ -95,30 +100,28 @@ const SARAH_RAPPORT = {
   ],
 };
 
-await client.query("begin");
-await client.query("delete from candidats where est_demo = true");
+await ok(sb.from("candidats").delete().eq("est_demo", true));
 
 async function candidat(c) {
-  const { rows } = await client.query(
-    `insert into candidats (prenom, nom, telephone, email, restaurant, poste, contrat, notes, cv_path, est_demo, created_at)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10) returning id`,
-    [c.prenom, c.nom, c.telephone, c.email, c.restaurant, c.poste, c.contrat, c.notes, c.cv ?? null, iso(c.cree)],
+  const row = await ok(
+    sb.from("candidats").insert({
+      prenom: c.prenom, nom: c.nom, telephone: c.telephone, email: c.email, restaurant: c.restaurant,
+      poste: c.poste, contrat: c.contrat, notes: c.notes, cv_path: c.cv ?? null, est_demo: true, created_at: iso(c.cree),
+    }).select("id").single(),
   );
-  return rows[0].id;
+  return row.id;
 }
 async function histo(id, role, action, at) {
-  await client.query("insert into historique (candidat_id, role, action, at) values ($1,$2,$3,$4)", [id, role, action, iso(at)]);
+  await ok(sb.from("historique").insert({ candidat_id: id, role, action, at: iso(at) }));
 }
 async function entretien(id, transcription, rapport, at) {
-  await client.query(
-    `insert into entretiens (candidat_id, transcription, rapport_ia, rapport, valide_par, valide_at, created_at)
-     values ($1,$2,$3,$3,'terrain',$4,$4)`,
-    [id, transcription, JSON.stringify(rapport), iso(at)],
-  );
+  await ok(sb.from("entretiens").insert({
+    candidat_id: id, transcription, rapport_ia: rapport, rapport, valide_par: "terrain", valide_at: iso(at), created_at: iso(at),
+  }));
 }
 async function essai(id, debut) {
   const post = new Date(debut.getTime() - 2 * 3600 * 1000);
-  await client.query("insert into essais (candidat_id, debut_at, slack_post_at) values ($1,$2,$3)", [id, iso(debut), iso(post)]);
+  await ok(sb.from("essais").insert({ candidat_id: id, debut_at: iso(debut), slack_post_at: iso(post) }));
 }
 
 // 1. Inès : fiche créée par la RH, l'entretien reste à faire (terrain)
@@ -169,14 +172,11 @@ await histo(sarah, "terrain", "Entretien enregistré, rapport IA relu et validé
 await essai(sarah, jour(-2, 9));
 await histo(sarah, "terrain", "Essai fixé", jour(-8, 14, 16));
 await histo(sarah, "systeme", "Rappel Slack envoyé dans #essais", jour(-2, 7));
-await client.query(
-  `insert into debriefs (candidat_id, decision, explication, tags, date_debut, rempli_par, created_at)
-   values ($1, true, $2, $3, $4, 'terrain', $5)`,
-  [sarah, "Très propre au garde-manger, a pris le commis en main sans qu'on lui demande. Rapide sur l'envoi.",
-   ["Organisée", "Rapide", "Bon esprit d'équipe"], dateSeule(jour(48, 12)), iso(jour(-2, 16))],
-);
+await ok(sb.from("debriefs").insert({
+  candidat_id: sarah, decision: true, rempli_par: "terrain", created_at: iso(jour(-2, 16)),
+  explication: "Très propre au garde-manger, a pris le commis en main sans qu'on lui demande. Rapide sur l'envoi.",
+  tags: ["Organisée", "Rapide", "Bon esprit d'équipe"], date_debut: dateSeule(jour(48, 12)),
+}));
 await histo(sarah, "terrain", "Débrief rempli : oui", jour(-2, 16));
 
-await client.query("commit");
-await client.end();
 console.log("4 candidats de démo créés");
