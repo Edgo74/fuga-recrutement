@@ -9,6 +9,10 @@ import { RapportVue } from "@/components/RapportVue";
 import { Enregistreur } from "@/components/Enregistreur";
 import { RapportEditeur } from "@/components/RapportEditeur";
 import { BoutonTestSlack, FormEssai } from "@/components/FormEssai";
+import { FormDebrief } from "@/components/FormDebrief";
+import { ValidationRh } from "@/components/ValidationRh";
+import { CarteOutil } from "@/components/CarteOutil";
+import { creneauSkello, fichePayfit } from "@/lib/integrations";
 
 // Entretien fictif livré avec l'app, pour tester sans enregistrer
 const AUDIO_DEMO = "/demo/entretien-demo.mp3";
@@ -27,6 +31,8 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
   const p = prochaineAction(d);
   const [cvUrl, audioUrl] = await Promise.all([urlSignee(d.cv_path), urlSignee(d.entretien?.audio_path ?? null)]);
   const etat = (n: number) => etatEtape(n, d);
+  const skello = creneauSkello(d);
+  const payfit = fichePayfit(d);
 
   return (
     <div className="flex flex-col gap-6">
@@ -127,13 +133,28 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
               <BoutonTestSlack candidatId={d.id} />
             </Bloc>
           )}
+          {skello && (
+            <div className="mt-3">
+              <CarteOutil
+                outil="Skello"
+                titre="créneau d'essai au planning"
+                lignes={[
+                  ["Restaurant", skello.shift.establishment],
+                  ["Équipe", skello.shift.team],
+                  ["Horaire", `${formatJourHeure(new Date(skello.shift.starts_at))} → ${formatHeure(new Date(skello.shift.ends_at))}`],
+                  ["Statut", "Invité (pas encore salarié)"],
+                ]}
+                donnees={skello}
+              />
+            </div>
+          )}
         </Etape>
 
         <Etape n={4} titre={ETAPES[3].titre} qui="terrain" etat={etat(4)}>
           {d.debrief ? (
             <Bloc className="flex flex-col gap-2 text-sm">
               <p className={`text-base font-bold ${d.debrief.decision ? "text-ok" : "text-alerte"}`}>
-                {d.debrief.decision ? "Oui, on le garde" : "Non"}
+                {d.debrief.decision ? `Oui, on garde ${d.prenom}` : "Non retenu·e"}
               </p>
               {d.debrief.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -153,15 +174,56 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
                 </p>
               )}
             </Bloc>
-          ) : p.etape === 4 ? (
-            <AFaire libelle={p.libelle} pourMoi={role === "terrain"} />
+          ) : d.essai && !d.refuse && d.entretien?.valide_at ? (
+            role === "terrain" ? (
+              p.etape === 4 ? (
+                <FormDebrief candidatId={d.id} contrat={d.contrat} prenom={d.prenom} />
+              ) : (
+                <details className="group">
+                  <summary className="cursor-pointer text-sm font-semibold text-olive">
+                    L&apos;essai a déjà eu lieu ? Remplir le débrief
+                  </summary>
+                  <div className="mt-3">
+                    <FormDebrief candidatId={d.id} contrat={d.contrat} prenom={d.prenom} />
+                  </div>
+                </details>
+              )
+            ) : (
+              p.etape === 4 && <AFaire libelle={p.libelle} pourMoi={false} />
+            )
           ) : null}
         </Etape>
 
         <Etape n={5} titre={ETAPES[4].titre} qui="rh" etat={etat(5)} dernier>
-          {p.etape === 5 && <AFaire libelle={p.libelle} pourMoi={role === "rh"} />}
-          {d.valide_rh_at && (
-            <Bloc className="text-sm">Embauche validée le {dateLongue.format(new Date(d.valide_rh_at))}.</Bloc>
+          {payfit && (
+            <div className="flex flex-col gap-3">
+              <CarteOutil
+                outil="Payfit"
+                titre={d.valide_rh_at ? "fiche salarié prête" : "fiche salarié (brouillon)"}
+                lignes={[
+                  ["Salarié", `${d.prenom} ${d.nom}`],
+                  ["Contrat", payfit.contract.type],
+                  ["Poste", `${payfit.contract.job_title}, ${d.restaurant}`],
+                  ["Début", payfit.contract.start_date ? dateLongue.format(new Date(payfit.contract.start_date)) : "à définir"],
+                  ["Fin", payfit.contract.end_date ? dateLongue.format(new Date(payfit.contract.end_date)) : null],
+                  ["Heures / semaine", payfit.contract.weekly_hours],
+                  ["Convention", "HCR (IDCC 1979)"],
+                  ["Infos perso", "remplies par le salarié via l'invitation Payfit"],
+                ]}
+                donnees={payfit}
+              />
+              {role === "rh" ? (
+                <ValidationRh
+                  candidatId={d.id}
+                  pieces={d.pieces ?? {}}
+                  valide={!!d.valide_rh_at}
+                  dpaeFaite={d.dpae_faite}
+                  dateDebut={d.debrief?.date_debut ?? null}
+                />
+              ) : (
+                p.etape === 5 && <AFaire libelle={p.libelle} pourMoi={false} />
+              )}
+            </div>
           )}
         </Etape>
       </div>

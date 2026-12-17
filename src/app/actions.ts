@@ -192,3 +192,81 @@ export async function testerRappel(candidatId: string): Promise<Resultat> {
   revalidatePath(`/candidats/${candidatId}`);
   return {};
 }
+
+// Étape 4 — débrief après l'essai (champs selon le contrat)
+export type DebriefSaisi = {
+  decision: boolean;
+  explication: string;
+  tags: string[];
+  date_debut?: string;
+  date_fin?: string;
+  heures_semaine?: number;
+};
+
+export async function enregistrerDebrief(candidatId: string, s: DebriefSaisi): Promise<Resultat> {
+  const d = await lireDossier(candidatId);
+  if (!d) return { erreur: "Candidat introuvable." };
+  if (!d.essai) return { erreur: "Fixe d'abord la date d'essai." };
+  if (s.explication.trim().length < 10) return { erreur: "Explique ta décision en une ou deux phrases." };
+
+  const ligne: Record<string, unknown> = {
+    candidat_id: candidatId,
+    decision: s.decision,
+    explication: s.explication.trim(),
+    tags: s.tags.slice(0, 8),
+    rempli_par: "terrain",
+    date_debut: null,
+    date_fin: null,
+    heures_semaine: null,
+  };
+  if (s.decision) {
+    if (!s.date_debut) return { erreur: "Indique la date de début." };
+    ligne.date_debut = s.date_debut;
+    if (d.contrat !== "cdi") {
+      if (!s.date_fin) return { erreur: "Indique la date de fin du contrat." };
+      if (s.date_fin < s.date_debut) return { erreur: "La date de fin est avant la date de début." };
+      ligne.date_fin = s.date_fin;
+    }
+    if (d.contrat === "extra") {
+      if (!s.heures_semaine || s.heures_semaine < 1 || s.heures_semaine > 48)
+        return { erreur: "Indique les heures disponibles par semaine (1 à 48)." };
+      ligne.heures_semaine = s.heures_semaine;
+    }
+  }
+
+  const { error } = await db().from("debriefs").upsert(ligne, { onConflict: "candidat_id" });
+  if (error) return { erreur: "Enregistrement du débrief impossible." };
+  await db().from("candidats").update({ refuse: !s.decision }).eq("id", candidatId);
+  await journaliser(candidatId, "terrain", `Débrief rempli : ${s.decision ? "oui" : "non"}`);
+  revalidatePath(`/candidats/${candidatId}`);
+  revalidatePath("/");
+  return {};
+}
+
+// Étape 5 — la RH valide, coche les pièces, puis déclare la DPAE
+export async function majPieces(candidatId: string, pieces: Record<string, boolean>): Promise<Resultat> {
+  const { error } = await db().from("candidats").update({ pieces }).eq("id", candidatId);
+  if (error) return { erreur: "Enregistrement impossible." };
+  revalidatePath(`/candidats/${candidatId}`);
+  return {};
+}
+
+export async function validerEmbauche(candidatId: string): Promise<Resultat> {
+  const d = await lireDossier(candidatId);
+  if (!d?.debrief?.decision) return { erreur: "Le débrief doit être positif." };
+  const { error } = await db().from("candidats").update({ valide_rh_at: new Date().toISOString() }).eq("id", candidatId);
+  if (error) return { erreur: "Validation impossible." };
+  await journaliser(candidatId, "rh", "Embauche validée, fiche Payfit préparée");
+  revalidatePath(`/candidats/${candidatId}`);
+  revalidatePath("/");
+  return {};
+}
+
+export async function marquerDpae(candidatId: string): Promise<Resultat> {
+  const { error } = await db().from("candidats").update({ dpae_faite: true }).eq("id", candidatId);
+  if (error) return { erreur: "Enregistrement impossible." };
+  await journaliser(candidatId, "rh", "DPAE déclarée");
+  revalidatePath(`/candidats/${candidatId}`);
+  revalidatePath("/");
+  return {};
+}

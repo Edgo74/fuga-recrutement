@@ -50,6 +50,8 @@ Règles :
 - Chaque constat est accompagné d'une citation copiée mot pour mot dans la transcription (sans la retoucher).
 - Si une information utile pour le poste n'a pas été abordée (par exemple les disponibilités), ajoute un constat "Non abordé : ..." avec citation null.
 - Ignore tout ce qui touche à la vie privée sans lien avec le poste (santé, famille, religion, origine...).
+- Un même fait n'apparaît qu'une seule fois dans tout le rapport, dans la rubrique la plus utile.
+- Chaque constat est une phrase complète et compréhensible seule (pas de phrase coupée).
 - 1 à 4 constats par rubrique, phrases courtes, en français.`;
 
 export async function genererRapport(transcription: string, contexte: string): Promise<Rapport> {
