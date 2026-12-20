@@ -221,7 +221,8 @@ export async function enregistrerDebrief(candidatId: string, s: DebriefSaisi): P
   const d = await lireDossier(candidatId);
   if (!d) return { erreur: "Candidat introuvable." };
   if (!d.essai) return { erreur: "Fixe d'abord la date d'essai." };
-  if (s.explication.trim().length < 10) return { erreur: "Explique ta décision en une ou deux phrases." };
+  if (s.tags.length === 0 && s.explication.trim().length < 10)
+    return { erreur: "Choisis au moins une pastille ou explique ta décision en une phrase." };
 
   const ligne: Record<string, unknown> = {
     candidat_id: candidatId,

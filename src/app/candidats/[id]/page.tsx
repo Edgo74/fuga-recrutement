@@ -169,7 +169,7 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
                   ))}
                 </div>
               )}
-              <p>{d.debrief.explication}</p>
+              {d.debrief.explication && <p>{d.debrief.explication}</p>}
               {d.debrief.decision && d.debrief.date_debut && (
                 <p className="text-doux">
                   Début le {dateLongue.format(new Date(d.debrief.date_debut))}

@@ -6,8 +6,10 @@ import { Bouton } from "./ui";
 
 type Phase = "pret" | "enregistre" | "envoi" | "analyse" | "erreur";
 
+// mp4 d'abord : c'est le format natif de Safari sur iPhone. Son webm, découpé en morceaux,
+// perdait presque tout l'audio (0,5 s gardée sur 15 s). Chrome et Firefox savent aussi faire du webm.
 function choisirFormat() {
-  for (const t of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]) {
+  for (const t of ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"]) {
     if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t)) return t;
   }
   return "";
@@ -76,7 +78,7 @@ export function Enregistreur({ candidatId, audioDemo }: { candidatId: string; au
         const blob = new Blob(morceaux.current, { type });
         envoyer(blob, type.includes("mp4") ? "m4a" : "webm");
       };
-      r.start(1000);
+      r.start(); // un seul bloc remis à l'arrêt : le plus fiable sur tous les navigateurs
       rec.current = r;
       setSecondes(0);
       minuteur.current = setInterval(() => setSecondes((s) => s + 1), 1000);

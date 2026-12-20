@@ -69,7 +69,7 @@ export function FormDebrief({ candidatId, contrat, prenom }: { candidatId: strin
           </fieldset>
 
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold">Pourquoi, en une ou deux phrases</span>
+            <span className="text-sm font-semibold">Un mot de plus ? (facultatif si tu as choisi une pastille)</span>
             <textarea value={explication} onChange={(e) => setExplication(e.target.value)} rows={3} className={classeInput} />
           </label>
 

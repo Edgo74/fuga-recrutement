@@ -12,15 +12,20 @@ function client() {
   return new OpenAI({ timeout: 50_000, maxRetries: 0 });
 }
 
+const CONSIGNE_TRANSCRIPTION =
+  "Entretien d'embauche dans un restaurant : salle, cuisine, service, commis, chef de rang, extra, CDD, CDI.";
+
 export async function transcrire(audio: Blob, nom: string): Promise<string> {
   const fichier = new File([audio], nom, { type: audio.type || "audio/mpeg" });
   const r = await client().audio.transcriptions.create({
     file: fichier,
     model: MODELE_TRANSCRIPTION,
     language: "fr",
-    prompt: "Entretien d'embauche dans un restaurant : salle, cuisine, service, commis, chef de rang, extra, CDD, CDI.",
+    prompt: CONSIGNE_TRANSCRIPTION,
   });
-  return r.text.trim();
+  const texte = r.text.trim();
+  // Sur un audio vide ou presque, le modèle renvoie sa consigne de vocabulaire au lieu de la parole.
+  return texte.includes(CONSIGNE_TRANSCRIPTION.slice(0, 40)) ? "" : texte;
 }
 
 const POINT = {
