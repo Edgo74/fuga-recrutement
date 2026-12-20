@@ -24,9 +24,9 @@ Skello et Payfit sont **simulés** : on montre ce qui serait envoyé.
 - **D-3 Le rappel H-2 est un vrai rappel.** On utilise l'API Slack `chat.scheduleMessage` : quand la date d'essai est fixée, Slack programme lui-même le message à l'heure de l'essai moins 2 h. Pas de tâche planifiée à faire tourner. Si la date change, on supprime le message programmé et on le reprogramme (son identifiant est gardé en base). Un bouton « envoyer maintenant (test) » permet de le montrer en démo.
 - **D-4 L'IA est vérifiable.** Chaque point du rapport cite la phrase exacte de l'entretien qui le justifie. Si une information n'est pas dans l'audio, le rapport affiche « non mentionné ». Le manager corrige avant de valider. La transcription complète reste consultable.
 - **D-5 Données de test intégrées.**
-  - 2 enregistrements d'entretien courts (ElevenLabs, dialogue manager / candidat) à tester en 1 clic.
+  - 1 enregistrement d'entretien de 2 min (voix OpenAI, dialogue manager / candidat) à tester en 1 clic.
   - 2 CV fictifs.
-  - 3 candidats déjà à des étapes différentes.
+  - 4 candidats déjà à des étapes différentes.
   - Les restaurants vérifiés publiquement : Laïa Monceau, Francette, Riviera Fuga, Fuga R, Fougue.
 - **D-6 Débrief rapide sur téléphone.** Des pastilles à toucher (« ponctuel », « à l'aise en coup de feu »…) pré-remplissent l'explication. Les champs de dates et d'heures changent selon le contrat.
 - **D-7 Sorties simulées lisibles.** Une carte « créneau d'essai pour Skello » et une carte « fiche salarié pour Payfit », chacune avec le JSON exact dépliable. Côté RH : un rappel DPAE (déclaration obligatoire avant la première heure de travail) et la checklist des pièces à demander.

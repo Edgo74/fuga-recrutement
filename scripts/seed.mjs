@@ -137,7 +137,7 @@ await histo(ines, "rh", "Fiche créée", jour(0, 9, 12));
 const karim = await candidat({
   prenom: "Karim", nom: "Benali", telephone: "06 00 00 00 02", email: "karim.benali@exemple.fr",
   restaurant: "Fougue", poste: "cuisine", contrat: "cdd",
-  notes: "CDD 3 mois pour renforcer la brigade pendant les fêtes de fin janvier.",
+  notes: "CDD 3 mois pour renforcer la brigade jusqu'au printemps.",
   cv: "/demo/cv-karim-benali.pdf", cree: jour(-3, 10),
 });
 await histo(karim, "rh", "Fiche créée", jour(-3, 10));
