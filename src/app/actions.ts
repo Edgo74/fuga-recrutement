@@ -257,6 +257,14 @@ export async function enregistrerDebrief(candidatId: string, s: DebriefSaisi): P
   if (error) return { erreur: "Enregistrement du débrief impossible." };
   await db().from("candidats").update({ refuse: !s.decision }).eq("id", candidatId);
   await journaliser(candidatId, "terrain", `Débrief rempli : ${s.decision ? "oui" : "non"}`);
+
+  // Refus avant l'heure du rappel : on retire le message programmé, sinon #essais annoncerait un essai annulé.
+  const postAt = d.essai.slack_post_at ? new Date(d.essai.slack_post_at).getTime() : 0;
+  if (!s.decision && d.essai.slack_message_id && postAt > Date.now()) {
+    await annuler(d.essai.slack_message_id);
+    await db().from("essais").update({ slack_message_id: null, slack_post_at: null }).eq("candidat_id", candidatId);
+    await journaliser(candidatId, "systeme", "Rappel Slack annulé (candidat non retenu)");
+  }
   revalidatePath(`/candidats/${candidatId}`);
   revalidatePath("/");
   return {};

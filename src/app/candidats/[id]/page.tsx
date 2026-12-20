@@ -128,7 +128,11 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
                   {formatHeure(new Date(d.essai.slack_post_at))}, 2 h avant l&apos;arrivée.
                 </p>
               ) : (
-                <p className="text-doux">Rappel non programmé (essai trop proche ou Slack indisponible).</p>
+                <p className="text-doux">
+                  {d.refuse
+                    ? "Pas de rappel : le candidat n'a pas été retenu."
+                    : "Rappel non programmé (essai trop proche ou Slack indisponible)."}
+                </p>
               )}
               <BoutonTestSlack candidatId={d.id} />
             </Bloc>
