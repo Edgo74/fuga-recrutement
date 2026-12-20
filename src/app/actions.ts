@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { BUCKET, db } from "@/lib/supabase";
@@ -9,12 +9,7 @@ import { genererRapport, transcrire } from "@/lib/ia";
 import { annuler, envoyerMaintenant, messageRappel, programmer } from "@/lib/slack";
 import { formatJourHeure } from "@/lib/etapes";
 import { PIECES } from "@/lib/integrations";
-import { LIBELLE_CONTRAT, LIBELLE_POSTE, type Contrat, type Poste, type Rapport, type Role } from "@/lib/types";
-
-export async function changerRole(role: Role) {
-  (await cookies()).set("role", role, { path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax" });
-  revalidatePath("/", "layout");
-}
+import { LIBELLE_CONTRAT, LIBELLE_POSTE, type Contrat, type Poste, type Rapport } from "@/lib/types";
 
 export type EtatFormulaire = { erreur?: string };
 
