@@ -7,7 +7,9 @@ const MODELE_TRANSCRIPTION = "gpt-4o-transcribe";
 
 function client() {
   if (!process.env.OPENAI_API_KEY) throw new Error("OPENAI_API_KEY manquant");
-  return new OpenAI();
+  // La page coupe à 120 s (maxDuration) : 2 appels de 50 s max, sans reprise automatique,
+  // pour toujours rendre la main avec un message clair (« Réessaie dans un instant »).
+  return new OpenAI({ timeout: 50_000, maxRetries: 0 });
 }
 
 export async function transcrire(audio: Blob, nom: string): Promise<string> {

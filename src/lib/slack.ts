@@ -3,6 +3,7 @@ import { formatHeure, formatJour } from "./etapes";
 import { LIBELLE_CONTRAT, LIBELLE_POSTE, type Candidat } from "./types";
 
 const API = "https://slack.com/api";
+const DELAI_MS = 10_000; // Slack répond en < 1 s ; au-delà on abandonne au lieu de bloquer l'écran
 
 function config() {
   const token = process.env.SLACK_BOT_TOKEN;
@@ -17,6 +18,7 @@ async function appel(methode: string, corps: Record<string, unknown>) {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8" },
     body: JSON.stringify(corps),
+    signal: AbortSignal.timeout(DELAI_MS),
   });
   const json = await r.json();
   if (!json.ok) throw new Error(`Slack ${methode} : ${json.error}`);
@@ -58,11 +60,11 @@ export async function programmer(msg: ReturnType<typeof messageRappel>, envoiA: 
 }
 
 export async function annuler(id: string) {
-  const { canal } = config();
   try {
+    const { canal } = config();
     await appel("chat.deleteScheduledMessage", { channel: canal, scheduled_message_id: id });
   } catch {
-    // déjà parti ou déjà supprimé : rien à faire
+    // déjà parti, déjà supprimé ou Slack indisponible : on n'empêche pas de déplacer l'essai
   }
 }
 
