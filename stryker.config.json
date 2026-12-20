@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "checkers": ["typescript"],
+  "tsconfigFile": "tsconfig.json",
+  "mutate": ["src/lib/etapes.ts", "src/lib/integrations.ts", "src/lib/slack.ts:26-46", "src/lib/ia.ts:67-96"],
+  "reporters": ["clear-text", "progress", "json"],
+  "tempDirName": "stryker-tmp",
+  "concurrency": 2,
+  "coverageAnalysis": "perTest"
+}

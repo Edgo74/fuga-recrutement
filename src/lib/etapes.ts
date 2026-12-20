@@ -46,7 +46,6 @@ export function prochaineAction(d: Dossier, maintenant = new Date()): Prochaine 
 export function etatEtape(n: number, d: Dossier): EtatEtape {
   const p = prochaineAction(d);
   if (d.refuse) return n <= 4 ? "fait" : "a_venir"; // refus = débrief négatif, pas d'étape 5
-  if (p.etape === 6) return "fait";
   if (n < p.etape) return "fait";
   if (n === p.etape) return "en_cours";
   return "a_venir";
