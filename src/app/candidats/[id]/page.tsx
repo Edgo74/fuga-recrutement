@@ -37,7 +37,7 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/" className="text-sm text-doux">
+        <Link href="/" className="-my-2 inline-flex min-h-11 items-center text-sm text-doux">
           ← Retour
         </Link>
         <h1 className="mt-3 text-3xl font-bold">
@@ -57,17 +57,17 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
             {d.notes && <p className="text-base">{d.notes}</p>}
             <div className="flex flex-wrap gap-2">
               {cvUrl && (
-                <a href={cvUrl} target="_blank" className="rounded-full bg-olive-clair px-3 py-1.5 font-semibold text-olive">
+                <a href={cvUrl} target="_blank" className="inline-flex min-h-11 items-center rounded-full bg-olive-clair px-4 font-semibold text-olive">
                   Voir le CV
                 </a>
               )}
               {d.telephone && (
-                <a href={`tel:${d.telephone}`} className="rounded-full bg-olive-clair px-3 py-1.5 font-semibold text-olive">
+                <a href={`tel:${d.telephone}`} className="inline-flex min-h-11 items-center rounded-full bg-olive-clair px-4 font-semibold text-olive">
                   Appeler
                 </a>
               )}
               {d.email && (
-                <a href={`mailto:${d.email}`} className="rounded-full bg-olive-clair px-3 py-1.5 font-semibold text-olive">
+                <a href={`mailto:${d.email}`} className="inline-flex min-h-11 items-center rounded-full bg-olive-clair px-4 font-semibold text-olive">
                   Écrire
                 </a>
               )}

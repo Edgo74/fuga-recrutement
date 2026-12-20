@@ -5,7 +5,7 @@ export default function NouveauCandidat() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/" className="text-sm text-doux">
+        <Link href="/" className="-my-2 inline-flex min-h-11 items-center text-sm text-doux">
           ← Retour
         </Link>
         <p className="mt-3 text-sm font-medium uppercase tracking-wider text-doux">Étape 1 sur 5</p>

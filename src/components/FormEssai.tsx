@@ -68,7 +68,7 @@ export function BoutonTestSlack({ candidatId }: { candidatId: string }) {
             setMessage(r.erreur ?? "Envoyé dans #essais.");
           })
         }
-        className="self-start text-sm font-semibold text-olive disabled:opacity-60"
+        className="inline-flex min-h-11 items-center self-start rounded-full border border-olive/30 px-4 text-sm font-semibold text-olive disabled:opacity-60"
       >
         {enCours ? "Envoi…" : "Envoyer le rappel maintenant (test)"}
       </button>

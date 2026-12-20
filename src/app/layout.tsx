@@ -22,8 +22,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const role = await roleCourant();
   return (
-    <html lang="fr">
-      <body className={`${bricolage.variable} ${figtree.variable} antialiased`}>
+    <html lang="fr" className={`${bricolage.variable} ${figtree.variable}`}>
+      <body className="antialiased">
         <header className="sticky top-0 z-20 border-b border-trait bg-fond/90 backdrop-blur">
           <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-3">
             <Link href="/" className="font-titre text-lg font-bold tracking-tight text-olive">
