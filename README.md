@@ -45,3 +45,10 @@ cp .env.example .env.local   # remplir Supabase, OpenAI, Slack
 node --env-file=.env.local scripts/seed.mjs   # données de démo
 npm run dev
 ```
+
+## Tests
+
+```bash
+npm test                # 52 tests : étapes du dossier, Skello, Payfit, message Slack, contrôle des citations, pannes Slack
+npm run test:mutation   # Stryker : vérifie que les tests détectent les erreurs introduites dans le code
+```
