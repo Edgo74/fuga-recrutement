@@ -9,7 +9,7 @@ Pas de connexion : on choisit son rôle en haut (RH ou Manager / chef). Quatre c
 - **Une fiche par candidat, 5 étapes.** L'accueil de chaque rôle affiche ce qu'il a à faire (« 2 choses à faire »), car le problème décrit, c'est l'information qui se perd entre la RH et le terrain. Chaque fiche garde son historique (qui a fait quoi, quand).
 - **Rappel Slack programmé chez Slack** à l'heure de l'essai moins 2 h. Il n'y a pas de tâche planifiée à maintenir. Si la date change, l'ancien message est annulé puis reprogrammé.
 - **L'audio part directement du téléphone vers le stockage**, par un lien signé. Un entretien long passe donc sans limite de taille côté serveur.
-- **Débrief en 30 secondes :** oui ou non en un geste, des pastilles, une phrase d'explication, puis seulement les champs du contrat (CDI : début ; CDD : début et fin ; extra : début, fin et heures par semaine).
+- **Débrief en 30 secondes :** oui ou non en un geste, des pastilles (une phrase en plus si besoin), puis seulement les champs du contrat (CDI : début ; CDD : début et fin ; extra : début, fin et heures par semaine).
 - **Validation RH :** pièces à réunir, et rappel de la DPAE à faire avant la première heure de travail.
 - **Laissé de côté :** la connexion et les droits par restaurant, les vraies API Skello et Payfit (simulées), la lecture du CV, les notifications hors Slack.
 
