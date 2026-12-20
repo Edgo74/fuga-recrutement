@@ -150,7 +150,7 @@ export function Enregistreur({ candidatId, audioDemo }: { candidatId: string; au
           <p className="font-semibold">Pas d&apos;entretien sous la main ?</p>
           <p className="mt-1 text-doux">Un entretien fictif de 2 minutes, joué par deux voix de synthèse.</p>
           <audio controls src={audioDemo} className="mt-3 w-full" />
-          <button onClick={() => analyser(audioDemo)} className="mt-3 font-semibold text-olive underline underline-offset-4">
+          <button onClick={() => analyser(audioDemo)} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-olive/30 bg-carte px-4 font-semibold text-olive">
             Analyser cet entretien de démo
           </button>
         </div>

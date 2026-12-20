@@ -24,7 +24,7 @@ export function SelecteurRole({ role }: { role: Role }) {
           role="radio"
           aria-checked={role === r.id}
           onClick={() => demarrer(() => changerRole(r.id))}
-          className={`min-h-10 rounded-full px-3.5 py-2 font-medium transition-colors ${
+          className={`min-h-11 min-w-11 whitespace-nowrap rounded-full px-3 font-medium transition-colors min-[360px]:px-3.5 ${
             role === r.id ? "bg-olive text-white" : "text-doux"
           }`}
         >

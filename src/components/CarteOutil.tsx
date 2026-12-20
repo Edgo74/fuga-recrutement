@@ -28,9 +28,9 @@ export function CarteOutil({
             </div>
           ))}
       </dl>
-      <details className="border-t border-trait px-4 py-2.5">
-        <summary className="cursor-pointer text-xs font-semibold text-olive">Données envoyées (JSON)</summary>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-encre p-3 text-xs leading-relaxed text-white">
+      <details className="border-t border-trait px-4">
+        <summary className="cursor-pointer py-3.5 text-xs font-semibold text-olive">Données envoyées (JSON)</summary>
+        <pre className="mb-3 overflow-x-auto rounded-lg bg-encre p-3 text-xs leading-relaxed text-white">
           {JSON.stringify(donnees, null, 2)}
         </pre>
       </details>

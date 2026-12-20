@@ -55,7 +55,7 @@ export function ValidationRh({
         <ul className="mt-2 flex flex-col">
           {PIECES.map((p) => (
             <li key={p.cle}>
-              <label className="flex cursor-pointer items-start gap-3 py-2">
+              <label className="flex cursor-pointer items-start gap-3 py-2.5">
                 <input
                   type="checkbox"
                   checked={!!pieces[p.cle]}

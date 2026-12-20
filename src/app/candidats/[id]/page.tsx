@@ -101,7 +101,7 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
               </Bloc>
               {d.entretien.transcription && (
                 <details className="rounded-2xl border border-trait bg-carte p-4 text-sm">
-                  <summary className="cursor-pointer font-semibold">Transcription complète</summary>
+                  <summary className="-my-3 cursor-pointer py-3 font-semibold">Transcription complète</summary>
                   <p className="mt-3 whitespace-pre-line text-doux">{d.entretien.transcription}</p>
                 </details>
               )}
@@ -180,7 +180,7 @@ export default async function Fiche({ params }: { params: Promise<{ id: string }
                 <FormDebrief candidatId={d.id} contrat={d.contrat} prenom={d.prenom} />
               ) : (
                 <details className="group">
-                  <summary className="cursor-pointer text-sm font-semibold text-olive">
+                  <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-olive">
                     L&apos;essai a déjà eu lieu ? Remplir le débrief
                   </summary>
                   <div className="mt-3">

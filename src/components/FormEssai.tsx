@@ -20,7 +20,7 @@ export function FormEssai({ candidatId, actuel }: { candidatId: string; actuel?:
 
   if (!ouvert) {
     return (
-      <button onClick={() => setOuvert(true)} className="text-sm font-semibold text-olive">
+      <button onClick={() => setOuvert(true)} className="-my-3 self-start py-3 text-sm font-semibold text-olive">
         Déplacer l&apos;essai
       </button>
     );

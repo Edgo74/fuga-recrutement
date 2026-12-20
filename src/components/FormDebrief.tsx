@@ -58,7 +58,7 @@ export function FormDebrief({ candidatId, contrat, prenom }: { candidatId: strin
                   type="button"
                   aria-pressed={tags.includes(t)}
                   onClick={() => basculer(t)}
-                  className={`rounded-full border px-3 py-2 text-sm font-medium ${
+                  className={`min-h-11 rounded-full border px-3.5 text-sm font-medium ${
                     tags.includes(t) ? "border-olive bg-olive text-white" : "border-trait bg-carte"
                   }`}
                 >

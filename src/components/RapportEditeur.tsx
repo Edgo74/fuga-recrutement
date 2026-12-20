@@ -78,7 +78,7 @@ export function RapportEditeur({
       ))}
 
       <details className="rounded-2xl border border-trait bg-carte p-4 text-sm">
-        <summary className="cursor-pointer font-semibold">Transcription complète</summary>
+        <summary className="-my-3 cursor-pointer py-3 font-semibold">Transcription complète</summary>
         <p className="mt-3 whitespace-pre-line text-doux">{transcription}</p>
       </details>
 
