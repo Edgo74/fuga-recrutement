@@ -43,9 +43,19 @@ export function FormEssai({ candidatId, actuel }: { candidatId: string; actuel?:
           demarrer(async () => {
             setErreur("");
             // La valeur est en heure locale du téléphone : on la convertit en instant précis.
-            const r = await fixerEssai(candidatId, new Date(valeur).toISOString());
-            if (r.erreur) setErreur(r.erreur);
-            else setOuvert(false);
+            // Le sélecteur de l'iPhone peut laisser le champ vide pendant la saisie : on le dit au lieu de planter.
+            const debut = new Date(valeur);
+            if (!valeur || Number.isNaN(debut.getTime())) {
+              setErreur("Choisis le jour et l'heure de l'essai.");
+              return;
+            }
+            try {
+              const r = await fixerEssai(candidatId, debut.toISOString());
+              if (r.erreur) setErreur(r.erreur);
+              else setOuvert(false);
+            } catch {
+              setErreur("L'enregistrement n'a pas abouti. Réessaie dans un instant.");
+            }
           })
         }
       >

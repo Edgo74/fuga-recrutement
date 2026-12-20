@@ -56,3 +56,16 @@ h3 {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* Safari iOS donne aux champs date une largeur minimale propre qui déborde sur les petits écrans (iPhone SE). */
+input[type="date"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 3rem;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
