@@ -8,6 +8,7 @@ import { journaliser, lireDossier } from "@/lib/data";
 import { genererRapport, transcrire } from "@/lib/ia";
 import { annuler, envoyerMaintenant, messageRappel, programmer } from "@/lib/slack";
 import { formatJourHeure } from "@/lib/etapes";
+import { PIECES } from "@/lib/integrations";
 import { LIBELLE_CONTRAT, LIBELLE_POSTE, type Contrat, type Poste, type Rapport, type Role } from "@/lib/types";
 
 export async function changerRole(role: Role) {
@@ -22,6 +23,8 @@ function texte(f: FormData, k: string) {
   return typeof v === "string" ? v.trim() : "";
 }
 
+const EXTENSIONS_CV = ["pdf", "jpg", "jpeg", "png", "heic", "webp"];
+
 // Étape 1 — la RH crée la fiche
 export async function creerCandidat(_: EtatFormulaire, f: FormData): Promise<EtatFormulaire> {
   const prenom = texte(f, "prenom");
@@ -33,6 +36,15 @@ export async function creerCandidat(_: EtatFormulaire, f: FormData): Promise<Eta
   if (!restaurant) return { erreur: "Choisis le restaurant." };
   if (!["salle", "cuisine"].includes(poste)) return { erreur: "Choisis le poste : salle ou cuisine." };
   if (!["cdi", "cdd", "extra"].includes(contrat)) return { erreur: "Choisis le type de contrat." };
+
+  // Le CV est contrôlé AVANT de créer la fiche : sinon une erreur laisserait une fiche orpheline.
+  const cv = f.get("cv");
+  const avecCv = cv instanceof File && cv.size > 0;
+  const ext = avecCv ? cv.name.split(".").pop()?.toLowerCase() ?? "" : "";
+  if (avecCv) {
+    if (cv.size > 4 * 1024 * 1024) return { erreur: "Le CV dépasse 4 Mo." };
+    if (!EXTENSIONS_CV.includes(ext)) return { erreur: "Le CV doit être un PDF ou une photo (jpg, png, heic)." };
+  }
 
   const { data, error } = await db()
     .from("candidats")
@@ -50,10 +62,7 @@ export async function creerCandidat(_: EtatFormulaire, f: FormData): Promise<Eta
     .single();
   if (error || !data) return { erreur: "Enregistrement impossible, réessaie." };
 
-  const cv = f.get("cv");
-  if (cv instanceof File && cv.size > 0) {
-    if (cv.size > 4 * 1024 * 1024) return { erreur: "Le CV dépasse 4 Mo." };
-    const ext = cv.name.split(".").pop()?.toLowerCase() || "pdf";
+  if (avecCv) {
     const path = `cv/${data.id}.${ext}`;
     const up = await db().storage.from(BUCKET).upload(path, cv, { contentType: cv.type, upsert: true });
     if (!up.error) await db().from("candidats").update({ cv_path: path }).eq("id", data.id);
@@ -64,7 +73,11 @@ export async function creerCandidat(_: EtatFormulaire, f: FormData): Promise<Eta
   redirect(`/candidats/${data.id}`);
 }
 
+// Adresse publique de l'app : celle fixée par Vercel en prod, sinon l'hôte local (dev).
+// On ne fait pas confiance aux en-têtes de la requête, que l'appelant peut forger.
 async function origine() {
+  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (prod) return `https://${prod}`;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
@@ -72,6 +85,8 @@ async function origine() {
 }
 
 type Resultat = { erreur?: string };
+
+const AUDIO_DEMO = "/demo/entretien-demo.mp3";
 
 // Étape 2 — l'audio part directement du téléphone vers le stockage (pas de limite de taille Vercel)
 export async function preparerEnvoiAudio(candidatId: string, extension: string) {
@@ -87,11 +102,15 @@ export async function analyserEntretien(candidatId: string, audioPath: string): 
   if (!d) return { erreur: "Candidat introuvable." };
 
   let audio: Blob;
-  if (audioPath.startsWith("/demo/")) {
-    const r = await fetch(`${await origine()}${audioPath}`);
+  if (audioPath === AUDIO_DEMO) {
+    const r = await fetch(`${await origine()}${AUDIO_DEMO}`);
     if (!r.ok) return { erreur: "Audio de démo introuvable." };
     audio = await r.blob();
   } else {
+    // Seul un audio envoyé pour CE candidat peut être lu (voir preparerEnvoiAudio).
+    if (!audioPath.startsWith(`audio/${candidatId}-`) || audioPath.includes("..")) {
+      return { erreur: "Audio introuvable dans le stockage." };
+    }
     const { data, error } = await db().storage.from(BUCKET).download(audioPath);
     if (error || !data) return { erreur: "Audio introuvable dans le stockage." };
     audio = data;
@@ -245,7 +264,9 @@ export async function enregistrerDebrief(candidatId: string, s: DebriefSaisi): P
 
 // Étape 5 — la RH valide, coche les pièces, puis déclare la DPAE
 export async function majPieces(candidatId: string, pieces: Record<string, boolean>): Promise<Resultat> {
-  const { error } = await db().from("candidats").update({ pieces }).eq("id", candidatId);
+  // On ne garde que les pièces connues, en booléens.
+  const propres = Object.fromEntries(PIECES.map((p) => [p.cle, pieces[p.cle] === true]));
+  const { error } = await db().from("candidats").update({ pieces: propres }).eq("id", candidatId);
   if (error) return { erreur: "Enregistrement impossible." };
   revalidatePath(`/candidats/${candidatId}`);
   return {};
@@ -263,6 +284,8 @@ export async function validerEmbauche(candidatId: string): Promise<Resultat> {
 }
 
 export async function marquerDpae(candidatId: string): Promise<Resultat> {
+  const d = await lireDossier(candidatId);
+  if (!d?.valide_rh_at) return { erreur: "Valide d'abord l'embauche." };
   const { error } = await db().from("candidats").update({ dpae_faite: true }).eq("id", candidatId);
   if (error) return { erreur: "Enregistrement impossible." };
   await journaliser(candidatId, "rh", "DPAE déclarée");
